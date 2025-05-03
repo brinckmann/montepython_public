@@ -95,7 +95,7 @@ NS_user_arguments = {
     }
 # Automatically-defined arguments of PyMultiNest, type specified
 NS_auto_arguments = {
-    'base_dir': {'type': str}
+    'base_dir': {'type': str},
     'n_dims':   {'type': int},
     'n_params': {'type': int},
     'verbose':  {'type': str2bool},
