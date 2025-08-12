@@ -2,7 +2,7 @@
 Monte Python, a Monte Carlo Markov Chain code (with Class!)
 ===========================================================
 
-:Main developer: Thejs Brinckmann <brinckmann@physik.rwth-aachen.de>
+:Main developer: Thejs Brinckmann <thejs.brinckmann@gmail.com>
 :Author: Benjamin Audren <benjamin.audren@epfl.ch>
 :License: MIT
 
@@ -15,18 +15,56 @@ for the bibtex entries).
 
 Recent changelog
 ----------------
+v3.6.1, June 20, 2024
 
-v3.2.0, Aug 21, 2019
+* Added euclid_spectroscopic and euclid_photometric_alm likelihoods from 2303.09451, 2405.06047 (S. Casas, M. Doerenkamp, J. Lesgourgues, S. Pamuk, L. Rathmann, Sabarish V., N. Schoeneberg)
 
-* Added Planck 2018 likelihoods and example param files (Deanna Hooper)
+v3.6.0, June 1, 2023
 
-* Added BOSS DR12 and eBOSS DR14 Lya and QSO BAO likelihoods from 1906.11628 (James Farr)
+* Added Lyman-alpha alpha-beta-gamma-delta likelihood from 2206.08188 (D. C. Hooper, N. Schoeneberg, R. Murgia)
 
-* Added KiDS+VIKING-450 likelihood from 1812.06076 (KiDS collaboration)
+* Added eBOSS DR16 BAO-only likelihoods (S. Alvi, T. Brinckmann)
 
-* Added KiDS-450 correlation function likelihood from 1809.01406 (Fabian Köhlinger)
+* Added eBOSS DR16 BAO-plus likelihoods (V. Poulin, T. Brinckmann)
 
-* Various bugfixes
+* Added Pantheon+ and Pantheon+SH0ES likelihoods (V. Poulin)
+
+* Added KiDS-1000 likelihoods (B. Stoelzner)
+
+* Added S_8 as sampling parameter (B. Stoelzner, T. Brinckmann)
+
+* Various bugfixes and pull requests
+
+v3.5.0, Sep 20, 2021
+
+* Added framework for spectral distortions likelihoods, plus mock FIRAS and PIXIE (D. C. Hooper, M. Lucca, N. Schoeneberg)
+
+* Added new Pantheon likelihood with prior on the absolute magnitude (D. Camarena)
+
+* Updated Pantheon likelihood to latest value
+
+* Various bugfixes related to python2 / python3 compatibility (D. C. Hooper, N. Schoeneberg)
+
+* Various additional bugfixes
+
+v3.4.0, Feb 25, 2021
+
+* Added BBN likelihoods from 1907.11594 (N. Schoeneberg, D. C. Hooper)
+
+* Added H0LICOW likelihoods from 1907.04869 (S. Taubenberger, S. Suyu)
+
+* New feature: experiment specifications passed in .param files now overwrite ones in .data files, which allows for testing different likelihood specifications simultaneously (N. Schoeneberg)
+
+* New plotting features: to_derive allows to add new parameters in the plot file without overwriting the old parameter, and to_reorder allows to choose the order of parameters for the plots (N. Schoeneberg)
+
+* Significant speed-up of Pantheon likelihood (J. Renk)
+
+* Improved treatment of tick limits, sigma bounds, and Omega_m / omega_m (N. Schoeneberg)
+
+* Various bugfixes related to python2 / python3 compatibility (D. C. Hooper, N. Schoeneberg, F. Agocs, J. Renk)
+
+* Various additional bugfixes
+
 
 Details and Examples
 --------------------
@@ -77,8 +115,8 @@ information to the .data file, e.g. authors and references.
 Prerequisites
 -------------
 
-* You need the python program **version 2.7** or above, but less than 3.0.
-  Note that lower versions of python will work, down to 2.6 (tested), if you
+* You need the python program **version 2.7.x** or **version 3.x**.
+  Note that lower versions of python may work, down to 2.6, if you
   add manually two extra packages
   (`ordereddict <http://code.activestate.com/recipes/576693/>`_ and
   `argparse <https://pypi.python.org/pypi/argparse/1.2.1>`_).
@@ -156,6 +194,9 @@ package for python), python (well... did I say this code was in python ?) with
 a version > 2.6.  If this step fails again, kindly ask your system admin, (s)he
 is there for this, after all. Note that the installation (last command) is
 not strictly speaking mandatory.
+
+Take care to use the same Python version when compiling CLASS as will be used
+when running Monte Python.
 
 Remember that if you modify `CLASS` to implement some new physics, you will need to
 perform this part again for the new `CLASS`.

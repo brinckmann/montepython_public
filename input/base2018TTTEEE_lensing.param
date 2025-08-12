@@ -101,7 +101,11 @@ data.parameters['sigma8']          = [0, None, None, 0,     1,   'derived']
 
 # Other cosmo parameters (fixed parameters, precision parameters, etc.)
 
-data.cosmo_arguments['sBBN file'] = data.path['cosmo']+'/bbn/sBBN.dat'
+data.cosmo_arguments['sBBN file'] = data.path['cosmo']+'/external/bbn/sBBN.dat'
+# BBN file path is automatically set to match CLASS version if 'sBBN file' is requested
+# You can force the code to use the exact BBN file passed above with flag
+#data.custom_bbn_file = True
+
 data.cosmo_arguments['k_pivot'] = 0.05
 
 # The base model features two massless
@@ -117,6 +121,13 @@ data.cosmo_arguments['T_ncdm'] = 0.71611
 # (class must compute the P(k) until sufficient k)
 data.cosmo_arguments['output'] = 'mPk'
 data.cosmo_arguments['P_k_max_h/Mpc'] = 1.
+
+# The Planck Lensing likelihood is more precise when the non-linear effects are taken
+# into consideration. For this you can use halofit (default) or hmcode.
+# If you are running an exotic model for which the non-linearities cannot be
+# computed with either of these codes, you are advised to comment out the following line.
+data.cosmo_arguments['non linear'] = 'halofit'
+
 
 #------ Mcmc parameters ----
 

@@ -14,6 +14,7 @@ internally two functions, :func:`prior() <MultiNest.prior>` and
 .. moduleauthor:: Jesus Torrado <torradocacho@lorentz.leidenuniv.nl>
 .. moduleauthor:: Benjamin Audren <benjamin.audren@epfl.ch>
 """
+from __future__ import print_function
 from pymultinest import run as nested_run
 import numpy as np
 import os
@@ -94,6 +95,7 @@ NS_user_arguments = {
     }
 # Automatically-defined arguments of PyMultiNest, type specified
 NS_auto_arguments = {
+    'base_dir': {'type': str}
     'n_dims':   {'type': int},
     'n_params': {'type': int},
     'verbose':  {'type': str2bool},
@@ -168,7 +170,7 @@ def initialise(cosmo, data, command_line):
         if not param in NS_param_names:
             NS_param_names.append(param)
     data.NS_param_names = NS_param_names
-            
+
     # Caveat: multi-modal sampling OFF by default; if requested, INS disabled
     try:
         if data.NS_arguments['multimodal']:
@@ -253,7 +255,7 @@ def run(cosmo, data, command_line):
         Please see the encompassing function docstring
 
         """
-        for i, name in zip(range(ndim), NS_param_names):
+        for i, name in zip(list(range(ndim)), NS_param_names):
             cube[i] = data.mcmc_parameters[name]['prior']\
                 .map_from_unit_interval(cube[i])
 
@@ -264,7 +266,7 @@ def run(cosmo, data, command_line):
 
         """
         # Updates values: cube --> data
-        for i, name in zip(range(ndim), NS_param_names):
+        for i, name in zip(list(range(ndim)), NS_param_names):
             data.mcmc_parameters[name]['current'] = cube[i]
         # Propagate the information towards the cosmo arguments
         data.update_cosmo_arguments()
@@ -272,7 +274,7 @@ def run(cosmo, data, command_line):
         for i, name in enumerate(derived_param_names):
             cube[ndim+i] = data.mcmc_parameters[name]['current']
         return lkl
-    
+
     #FK: recover name of base folder and remove entry from dict before passing it
     # on to MN:
     base_dir = data.NS_arguments['base_dir']
@@ -324,13 +326,16 @@ def from_NS_output_to_chains(folder):
         for line in afile:
             arg   = line.split('=')[0].strip()
             value = line.split('=')[1].strip()
-            arg_type = (NS_user_arguments[arg]['type']
-                        if arg in NS_user_arguments else
-                        NS_auto_arguments[arg]['type'])
-            value = arg_type(value)
-            if arg == 'clustering_params':
-                value = [a.strip() for a in value.split()]
-            NS_arguments[arg] = value
+            # FK: we need to take care of newly introduced 'base_dir'
+            # variable here (by just skipping it):
+            if not arg == 'base_dir':
+                arg_type = (NS_user_arguments[arg]['type']
+                            if arg in NS_user_arguments else
+                            NS_auto_arguments[arg]['type'])
+                value = arg_type(value)
+                if arg == 'clustering_params':
+                    value = [a.strip() for a in value.split()]
+                NS_arguments[arg] = value
     multimodal = NS_arguments.get('multimodal')
     # Read parameters order
     NS_param_names = np.loadtxt(base_name+name_paramnames, dtype='str').tolist()
@@ -352,10 +357,10 @@ def from_NS_output_to_chains(folder):
             if line.strip()[0] == '#':
                 continue
 
-            # These lines allow MultiNest to deal with fixed nuisance parameters 
+            # These lines allow MultiNest to deal with fixed nuisance parameters
             sigma = float(line.split(',')[3].strip())
             if sigma == 0.0:
-                #If derived parameter, keep it, else discard it:                                 
+                #If derived parameter, keep it, else discard it:
                 paramtype = line.split(',')[5].strip()[1:-2]
                 if paramtype != 'derived':
                     continue
@@ -421,7 +426,7 @@ def from_NS_output_to_chains(folder):
         # Add ACCEPTED points
         mode_data = np.array(mode_lines[i].split(), dtype='float64')
         columns = 2+NS_arguments['n_params']
-        mode_data = mode_data.reshape([mode_data.shape[0]/columns, columns])
+        mode_data = mode_data.reshape([mode_data.shape[0]//columns, columns])
         # Rearrange: sample-prob | -2*loglik | params (clustering first)
         #       ---> sample-prob |   -loglik | params (log.param order)
         mode_data[:, 1]  = mode_data[:, 1] / 2.

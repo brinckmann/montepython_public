@@ -15,6 +15,7 @@ quantities, and shortens the argument passing between the functions.
     `CosmoPmc <http://www.cosmopmc.info>`_ code from Kilbinger et. al.
 
 """
+from __future__ import print_function
 import os
 import math
 import numpy as np
@@ -29,17 +30,35 @@ import matplotlib.pyplot as plt
 import warnings
 import importlib
 import io_mp
-from itertools import ifilterfalse
-from itertools import ifilter
+try:
+    from itertools import ifilterfalse as py_filterfalse
+except ImportError:
+    from itertools import filterfalse as py_filterfalse
+try:
+    from itertools import ifilter as py_filter
+except ImportError:
+    from builtins import filter as py_filter
+
 import scipy.ndimage
 import scipy.special
 import numpy.linalg as la
+import sys
+from io_mp import dictitems,dictvalues,dictkeys
 
 # Defined to remove the burnin for all the points that were produced before the
 # first time where -log-likelihood <= min-minus-log-likelihood+LOG_LKL_CUTOFF
+#### Change the following line for MultiNest to 1e300
+#### as we do not want to remove burn-in
 LOG_LKL_CUTOFF = 3
+# LOG_LKL_CUTOFF = 1e300
 
 NUM_COLORS = 6
+
+# Python 2.x - 3.x compatibility: Always use more efficient range function
+try:
+    xrange
+except NameError:
+    xrange = range
 
 
 def analyze(command_line):
@@ -109,17 +128,17 @@ def analyze(command_line):
         # compute covariance matrix, except when we are in update mode and convergence is too bad or good enough
         # or if we are in adaptive mode and only want a first guess for the covmat
         if command_line.update and (np.amax(info.R) > 3. or np.amax(info.R) < 0.4 or np.isnan(np.sum(info.R))) and not command_line.adaptive:
-            print '--> Not computing covariance matrix'
+            print('--> Not computing covariance matrix')
         else:
             try:
                 if command_line.want_covmat:
-                    print '--> Computing covariance matrix'
+                    print('--> Computing covariance matrix')
                     info.covar = compute_covariance_matrix(info)
                     # Writing it out in name_of_folder.covmat
                     io_mp.write_covariance_matrix(
                         info.covar, info.backup_names, info.cov_path)
             except:
-                print '--> Computing covariance matrix failed'
+                print('--> Computing covariance matrix failed')
                 pass
 
         # Store an array, sorted_indices, containing the list of indices
@@ -147,7 +166,7 @@ def analyze(command_line):
         # triangle and 1d plot by default.
         compute_posterior(information_instances)
 
-        print '--> Writing .info and .tex files'
+        print('--> Writing .info and .tex files')
         for info in information_instances:
             info.write_information_files()
 
@@ -250,12 +269,9 @@ def convergence(info):
     """
     # Recovering parameter names and scales, creating tex names,
     extract_parameter_names(info)
-    # Now that the number of parameters is known, the array containing bounds
-    # can be initialised
-    info.bounds = np.zeros((len(info.ref_names), len(info.levels), 2))
 
     # Circle through all files to find the global maximum of likelihood
-    #print '--> Finding global maximum of likelihood'
+    #print('--> Finding global maximum of likelihood')
     find_maximum_of_likelihood(info)
 
     # Restarting the circling through files, this time removing the burnin,
@@ -264,10 +280,17 @@ def convergence(info):
     # explored once the chain moved within min_minus_lkl - LOG_LKL_CUTOFF.
     # If the user asks for a keep_fraction <1, this is also the place where
     # a fraction (1-keep_fraction) is removed at the beginning of each chain.
-    #print '--> Removing burn-in'
+    #print('--> Removing burn-in')
     spam = remove_bad_points(info)
 
+    # Re-Map the given parameters
     info.remap_parameters(spam)
+
+    # Now that the number of parameters is known
+    # (and updated from the remap_parameters)
+    # the array containing bounds can be initialised
+    info.bounds = np.zeros((len(info.ref_names), len(info.levels), 2))
+
     # Now that the list spam contains all the different chains removed of
     # their respective burn-in, proceed to the convergence computation
 
@@ -287,13 +310,13 @@ def convergence(info):
     total[0] = total[1:].sum()
 
     # Compute mean and variance for each chain
-    print '--> Computing mean values'
+    print('--> Computing mean values')
     compute_mean(mean, spam, total)
 
-    print '--> Computing variance'
+    print('--> Computing variance')
     compute_variance(var, mean, spam, total)
 
-    print '--> Computing convergence criterium (Gelman-Rubin)'
+    print('--> Computing convergence criterium (Gelman-Rubin)')
     # Gelman Rubin Diagnostic:
     # Computes a quantity linked to the ratio of the mean of the variances of
     # the different chains (within), and the variance of the means (between)
@@ -314,9 +337,9 @@ def convergence(info):
 
         R[i] = between/within
         if i == 0:
-            print ' -> R-1 is %.6f' % R[i], '\tfor ', info.ref_names[i]
+            print(' -> R-1 is %.6f' % R[i], '\tfor ', info.ref_names[i])
         else:
-            print '           %.6f' % R[i], '\tfor ', info.ref_names[i]
+            print('           %.6f' % R[i], '\tfor ', info.ref_names[i])
 
     # Log finally the total number of steps, and absolute loglikelihood
     with open(info.log_path, 'a') as log:
@@ -437,9 +460,9 @@ def compute_posterior(information_instances):
                             fisher_name = line.split()[i+1].replace(',', '')
                             try:
                                 fisher_indices[i] = info.ref_names.index(fisher_name)
-                                print 'Read fisher matrix entry for parameter ',fisher_name
+                                print('Read fisher matrix entry for parameter ',fisher_name)
                             except:
-                                print 'Input fisher matrix contained unknown parameter ',fisher_name
+                                print('Input fisher matrix contained unknown parameter ',fisher_name)
                                 fisher_indices[i] = -1
                     else:
                         if fisher_indices[n] >= 0:
@@ -447,13 +470,13 @@ def compute_posterior(information_instances):
                                 if fisher_indices[m] >= 0:
                                     inv_fisher[fisher_indices[n],fisher_indices[m]]=line.split()[m]
                         n += 1
-            #print 'Read Fisher matrix:'
-            #print 'param  center  scale  (Fii)^1/2  (Fii)^-1/2'
+            #print('Read Fisher matrix:')
+            #print('param  center  scale  (Fii)^1/2  (Fii)^-1/2')
             #for i in range(len(info.ref_names)):
             #    if fisher[i,i] != 0.:
-            #        print info.ref_names[i],info.centers[i],info.scales[i,i],math.sqrt(fisher[i,i]),1./math.sqrt(fisher[i,i])
+            #        print(info.ref_names[i],info.centers[i],info.scales[i,i],math.sqrt(fisher[i,i]),1./math.sqrt(fisher[i,i]))
             #    else:
-            #        print info.ref_names[i],info.centers[i],' ---'
+            #        print(info.ref_names[i],info.centers[i],' ---')
         except Warning:
             warnings.warn("Did not find inv_fisher file %s" % file_name)
 
@@ -474,10 +497,13 @@ def compute_posterior(information_instances):
                         for info in information_instances]
     else:
         legend_names = conf.legendnames
+
+
     if conf.plot_2d and not conf.plot_diag:
         for info in information_instances:
             legends[info.id]=plt.Rectangle((0,0),1,1,fc =info.MP_color_cycle[info.id][1],alpha = info.alphas[info.id],linewidth=0)
-    print '-----------------------------------------------'
+
+    print('-----------------------------------------------')
 
     for index, name in enumerate(plotted_parameters):
 
@@ -506,10 +532,21 @@ def compute_posterior(information_instances):
                 info.ignore_param = True
 
         # The limits might have been enforced by the user
-        if name in conf.force_limits.iterkeys():
+        if name in dictkeys(conf.force_limits):
             x_span = conf.force_limits[name][1]-conf.force_limits[name][0]
             tick_min = conf.force_limits[name][0] +0.1*x_span
             tick_max = conf.force_limits[name][1] -0.1*x_span
+            # [NS] We want to make sure that if there are boundaries, we don't overshoot them by the force_limits
+            # (In force_limits you can only provide the limits up to the 0.1*x_span rescaling)
+            bounds = info.boundaries[info.native_index]
+            # Left boundary
+            if bounds[0] is not None:
+                if conf.force_limits[name][0] <= bounds[0]:
+                    tick_min = bounds[0]
+            # Right boundary
+            if bounds[-1] is not None:
+                if conf.force_limits[name][1] > bounds[-1]:
+                    tick_max = bounds[-1]
             ticks = np.linspace(tick_min,
                                 tick_max,
                                 info.ticknumber)
@@ -521,7 +558,7 @@ def compute_posterior(information_instances):
         else:
             adjust_ticks(name, information_instances)
 
-        print ' -> Computing histograms for ', name
+        print(' -> Computing histograms for ', name)
         for info in information_instances:
             if not info.ignore_param:
 
@@ -529,9 +566,14 @@ def compute_posterior(information_instances):
                 #
                 # simply the histogram from the chains, with few bins
                 #
+                # normed flag deprecated since numpy v1.6, eventually not supported
+                # if using a very old version replace density with normed flag
                 info.hist, info.bin_edges = np.histogram(
+                    # TB: without posterior_smoothing it can be nice to increase the
+                    # number of bins here.
                     info.chain[:, info.native_index+2], bins=info.bins,
-                    weights=info.chain[:, 0], normed=False, density=False)
+                    #info.chain[:, info.native_index+2], bins=2*info.bins,
+                    weights=info.chain[:, 0], density=False)
                 info.hist = info.hist/info.hist.max()
                 # Correct for temperature
                 info.hist = info.hist**conf.temperature
@@ -548,7 +590,7 @@ def compute_posterior(information_instances):
                 info.interp_hist, info.interp_grid = cubic_interpolation(
                     info, info.hist, info.bincenters)
 
-                # minimum credible interval (method by Jan Haman). Fails for
+                # minimum credible interval (method by Jan Hamann). Fails for
                 # multimodal histograms
                 bounds = minimum_credible_intervals(info)
                 info.bounds[info.native_index] = bounds
@@ -566,6 +608,8 @@ def compute_posterior(information_instances):
                 interpolation_factor = float(len(info.interp_grid))/float(len(info.bincenters))
                 # factor for gaussian smoothing
                 sigma = interpolation_factor*info.gaussian_smoothing
+                # TB: A nice option when turning off posterior_smoothing is to turn on the following
+                # two lines of code
                 # smooth
                 #smoothed_interp_hist = scipy.ndimage.filters.gaussian_filter(info.interp_hist,sigma)
                 # re-normalised
@@ -578,6 +622,7 @@ def compute_posterior(information_instances):
                     ##################################################
                     plot = ax2d.plot(
                         info.interp_grid,
+                        # TB: if no posterior_smoothing uncomment/recomment the next two lines of code
                         # version without gaussian smoothing:
                         info.interp_hist,
                         # version with gaussian smoothing (commented)
@@ -605,7 +650,7 @@ def compute_posterior(information_instances):
                             fontsize=info.ticksize)
                     elif conf.legend_style == 'sides':
                         # Except for the last 1d plot (bottom line), don't
-                        # print ticks
+                        # print(ticks)
                         if index == len(plotted_parameters)-1:
                             ax2d.set_xticklabels(
                                 ['%.{0}g'.format(info.decimal) % s
@@ -653,13 +698,14 @@ def compute_posterior(information_instances):
                     # Execute some customisation scripts for the 1d plots
                     if (info.custom1d != []):
                         for elem in info.custom1d:
-                            execfile('plot_files/'+elem)
+                            exec(open('plot_files/'+elem).read())
 
                     ##################################################
                     # plot 1D posterior in 1D plot                   #
                     ##################################################
                     ax1d.plot(
                         info.interp_grid,
+                        # TB: if no posterior_smoothing uncomment/recomment the next two lines of code
                         # 1d posterior without gaussian filter:
                         info.interp_hist,
                         # gaussian filtered 1d posterior (commented):
@@ -687,10 +733,12 @@ def compute_posterior(information_instances):
                         #
                         # simply the histogram from the chains, weighted by mutiplicity*likelihood
                         #
+                        # normed flag deprecated since numpy v1.6, eventually not supported
+                        # if using a very old version replace density with normed flag
                         lkl_mean, _ = np.histogram(
                             info.chain[:, info.native_index+2],
                             bins=info.bin_edges,
-                            normed=False,
+                            density=False,
                             weights=np.exp(
                                 conf.min_minus_lkl-info.chain[:, 1])*info.chain[:, 0])
                         lkl_mean /= lkl_mean.max()
@@ -710,6 +758,7 @@ def compute_posterior(information_instances):
                         # apply gaussian smoothing (obsolete - we don't do it anymore since the option --posterior-smoothing
                         # was defined, so we commented out this part)
                         #
+                        # TB: if no posterior_smoothing uncomment the next two lines of code
                         # smooth
                         #smoothed_interp_lkl_mean = scipy.ndimage.filters.gaussian_filter(interp_lkl_mean,sigma)
                         # re-normalised
@@ -718,7 +767,7 @@ def compute_posterior(information_instances):
                         # Execute some customisation scripts for the 1d plots
                         if (info.custom1d != []):
                             for elem in info.custom1d:
-                                execfile('plot_files/'+elem)
+                                exec(open('plot_files/'+elem).read())
 
                         ########################################################
                         # plot 1D mean likelihood in diagonal of triangle plot #
@@ -731,6 +780,7 @@ def compute_posterior(information_instances):
                             #          alpha = info.alphas[info.id])
                             # smoothed and interpolated mean likelihoods:
                             ax2d.plot(interp_grid,
+                                      # TB: if no posterior_smoothing uncomment/recomment the next two lines of code
                                       # version without gaussian smoothing:
                                       interp_lkl_mean,
                                       # version with gaussian smoothing (commented)
@@ -750,6 +800,7 @@ def compute_posterior(information_instances):
                             #          alpha = info.alphas[info.id])
                             # smoothed and interpolated mean likelihoods:
                             ax1d.plot(interp_grid,
+                                      # TB: if no posterior_smoothing uncomment/recomment the next two lines of code
                                       # version without gaussian smoothing
                                       interp_lkl_mean,
                                       # version with gaussian smoothing (commented)
@@ -759,8 +810,8 @@ def compute_posterior(information_instances):
                                       alpha = info.alphas[info.id])
 
                     except:
-                        print 'could not find likelihood contour for ',
-                        print info.ref_parameters[info.native_index]
+                        sys.stdout.write('could not find likelihood contour for ')
+                        print(info.ref_parameters[info.native_index])
 
         if conf.subplot is True:
             if conf.plot_2d and conf.plot_diag:
@@ -825,12 +876,14 @@ def compute_posterior(information_instances):
                         #
                         # simply the histogram from the chains, with few bins only
                         #
+                        # normed flag deprecated since numpy v1.6, eventually not supported
+                        # if using a very old version replace density with normed flag
                         info.n, info.xedges, info.yedges = np.histogram2d(
                             info.chain[:, info.native_index+2],
                             info.chain[:, info.native_second_index+2],
                             weights=info.chain[:, 0],
                             bins=(info.bins, info.bins),
-                            normed=False)
+                            density=False)
                         # Correct for temperature:
                         info.n = info.n**conf.temperature
 
@@ -861,7 +914,7 @@ def compute_posterior(information_instances):
                         # Execute some customisation scripts for the 2d contour plots
                         if (info.custom2d != []):
                            for elem in info.custom2d:
-                               execfile('plot_files/'+elem)
+                               exec(open('plot_files/'+elem).read())
 
                         # plotting contours, using the ctr_level method (from Karim
                         # Benabed). Note that only the 1 and 2 sigma contours are
@@ -937,10 +990,10 @@ def compute_posterior(information_instances):
 
                                 z = np.zeros((len(x),len(y)), 'float64')
 
-                                #print info.ref_names[info.native_index]
-                                #print info.scales
-                                #print info.boundaries[info.native_index]
-                                #print info.centers[info.native_index]
+                                #print(info.ref_names[info.native_index])
+                                #print(info.scales)
+                                #print(info.boundaries[info.native_index])
+                                #print(info.centers[info.native_index])
 
                                 for ix in range(len(x)):
                                     dx = (x[ix] - info.centers[info.native_index])
@@ -967,7 +1020,7 @@ def compute_posterior(information_instances):
                                     info.tex_names[info.native_second_index],
                                     fontsize=info.fontsize)
                         else:
-                            ax2dsub.set_xticklabels([''])
+                            ax2dsub.set_xticks([])
 
                         ax2dsub.set_yticks(info.ticks[info.native_index])
                         if second_index == 0:
@@ -976,7 +1029,7 @@ def compute_posterior(information_instances):
                                  info.ticks[info.native_index]],
                                 fontsize=info.ticksize)
                         else:
-                            ax2dsub.set_yticklabels([''])
+                            ax2dsub.set_yticks([])
 
                         if conf.legend_style == 'sides':
                             if second_index == 0:
@@ -1015,9 +1068,9 @@ def compute_posterior(information_instances):
                         info.hist_file_name, info.x_centers, info.y_centers,
                         info.extent, info.n)
 
-    print '-----------------------------------------------'
+    print('-----------------------------------------------')
     if conf.plot:
-        print '--> Saving figures to .{0} files'.format(info.extension)
+        print('--> Saving figures to .{0} files'.format(info.extension))
         plot_name = '-vs-'.join([os.path.split(elem.folder)[-1]
                                 for elem in information_instances])
 
@@ -1230,7 +1283,7 @@ def cubic_interpolation(info, hist, bincenters):
             if elem == 0.:
                 hist[i] = 1.e-99
             elif elem <0:
-                print hist[i]
+                print(hist[i])
                 raise exception()
 
         # One of our methods (using polyfit) does assume that the input histogram has a maximum value of 1.
@@ -1360,7 +1413,7 @@ def write_histogram(hist_file_name, x_centers, hist):
         hist_file.write("\n# Histogram\n")
         hist_file.write(", ".join(
             [str(elem) for elem in hist])+"\n")
-    print 'wrote ', hist_file_name
+    print('wrote ', hist_file_name)
 
 
 def read_histogram(histogram_path):
@@ -1621,13 +1674,13 @@ def extract_parameter_names(info):
                     name, array = extract_dict(line)
                     original = name
                     # Rename the names according the .extra file (opt)
-                    if name in info.to_change.iterkeys():
+                    if name in dictkeys(info.to_change):
                         name = info.to_change[name]
                     # If the name corresponds to a varying parameter (fourth
                     # entry in the initial array being non-zero, or a derived
                     # parameter (could be designed as fixed, it does not make
                     # any difference)), then continue the process of analyzing.
-                    if array[3] != 0 or array[5] == 'derived':
+                    if array[3] != 0 or array[5] == 'derived' or array[5] == 'derived_lkl':
                         # The real name is always kept, to have still the class
                         # names in the covmat
                         backup_names.append(original)
@@ -1649,7 +1702,7 @@ def extract_parameter_names(info):
                         # Take care of the scales
                         scale = array[4]
                         rescale = 1.
-                        if name in info.new_scales.iterkeys():
+                        if name in dictkeys(info.new_scales):
                             rescale = info.new_scales[name]/array[4]
                         scales.append(scale)
                         rescales.append(rescale)
@@ -1703,7 +1756,7 @@ def find_maximum_of_likelihood(info):
         # This reads the chains excluding comment lines:
         with open(chain_file, 'r') as f:
             cheese = (np.array([float(line.split()[1].strip())
-                                for line in ifilterfalse(iscomment,f)]))
+                                for line in py_filterfalse(iscomment,f)]))
 
         try:
             min_minus_lkl.append(cheese[:].min())
@@ -1751,11 +1804,11 @@ def remove_bad_points(info):
 
         basename = os.path.basename(chain_file)
         if index == 0:
-            exec "print '--> Scanning file %-{0}s' % chain_file,".format(
-                max_name_length)
+            exec("sys.stdout.write('--> Scanning file %-{0}s' % chain_file)".format(
+                max_name_length))
         else:
-            exec "print '%{0}s%-{1}s' % ('', basename),".format(
-                empty_length, total_length-empty_length)
+            exec("sys.stdout.write('%{0}s%-{1}s' % ('', basename))".format(
+                empty_length, total_length-empty_length))
         # cheese will brutally contain everything in the chain chain_file being
         # scanned
         #
@@ -1766,7 +1819,7 @@ def remove_bad_points(info):
         # This read the chains excluding comment lines:
         with open(chain_file, 'r') as f:
             cheese = (np.array([[float(elem) for elem in line.split()]
-                                for line in ifilterfalse(iscomment,f)]))
+                                for line in py_filterfalse(iscomment,f)]))
         # If the file contains a broken line with a different number of
         # elements, the previous array generation might fail, and will not have
         # the correct shape. Hence the following command will fail. To avoid
@@ -1818,12 +1871,11 @@ def remove_bad_points(info):
             # The last of these comments gives the number of lines to be skipped in the files
             if info.markovian and not info.update:
                 with open(chain_file, 'r') as f:
-                    for line in ifilter(iscomment,f):
+                    for line in py_filter(iscomment,f):
                         if info.only_markovian or ('update proposal' in line):
                             start = int(line.split()[2])
                         else:
                             pass
-
                 markovian = start
 
             # Remove burn-in, defined as all points until the likelhood reaches min_minus_lkl+LOG_LKL_CUTOFF
@@ -1837,16 +1889,16 @@ def remove_bad_points(info):
             if info.keep_fraction < 1:
                 start = start + int((1.-info.keep_fraction)*(line_count - start))
 
-            print ": Removed",
+            sys.stdout.write(": Removed ")
             if info.markovian:
-                print "%d non-markovian points," % markovian,
-            print "%d points of burn-in," % burnin,
+                sys.stdout.write("%d non-markovian points, " % markovian)
+            sys.stdout.write("%d points of burn-in, " % burnin)
             if info.keep_fraction < 1:
-                print "and first %.0f percent," % (100.*(1-info.keep_fraction)),
-            print "keep %d steps" % (line_count-start)
+                sys.stdout.write("and first %.0f percent, " % (100.*(1-info.keep_fraction)))
+            print("keep %d steps" % (line_count-start))
 
         except IndexError:
-            print ': Removed everything: chain not converged'
+            print(': Removed everything: chain not converged')
 
 
         # ham contains cheese without the burn-in, if there are any points
@@ -1857,9 +1909,9 @@ def remove_bad_points(info):
             # Deal with single file case
             if len(info.files) == 1:
                 warnings.warn("Convergence computed for a single file")
-                bacon = np.copy(cheese[::3, :])
-                egg = np.copy(cheese[1::3, :])
-                sausage = np.copy(cheese[2::3, :])
+                bacon = np.copy(ham[::3, :])
+                egg = np.copy(ham[1::3, :])
+                sausage = np.copy(ham[2::3, :])
 
                 spam.append(bacon)
                 spam.append(egg)
@@ -1877,7 +1929,7 @@ def remove_bad_points(info):
 
     # Applying now new rules for scales, if the name is contained in the
     # referenced names
-    for name in info.new_scales.iterkeys():
+    for name in dictkeys(info.new_scales):
         try:
             index = info.ref_names.index(name)
             for i in xrange(len(spam)):
@@ -2059,6 +2111,18 @@ class Information(object):
         new ones. For instance :code:`{'beta_plus_lambda':'beta+lambda'}`
 
         """
+        self.to_derive = {}
+        """
+        Dictionary whose keys are new parameter names and values are formulas to calculate them.
+        For instance :code:`{'beta_plus_lambda':'beta+lambda'}`
+
+        """
+        self.to_reorder = []
+        """
+        Array of names to re-order in the plotting. Names not included in this list
+        will appear at the end in their usual ordering
+
+        """
         self.to_plot = []
         """
         Array of names of parameters to plot. If left empty, all will be
@@ -2077,10 +2141,10 @@ class Information(object):
         """
 
         # Assign a unique id to this instance
-        self.id = self._ids.next()
+        self.id = next(self._ids)
 
-        # Defining the sigma contours (1, 2 and 3-sigma)
-        self.levels = np.array([68.26, 95.4, 99.7])/100.
+        # Defining the sigma contours (1, 2 and 3-sigma, and 95% CL)
+        self.levels = np.concatenate([scipy.special.erf(np.array([1, 2, 3])/np.sqrt(2)),[0.95]])
 
         # Follows a bunch of initialisation to provide default members
         self.ref_names, self.backup_names = [], []
@@ -2115,7 +2179,7 @@ class Information(object):
         # overrides the command line options
         if command_line.optional_plot_file:
             plot_file_vars = {'info': self,'plt': plt}
-            execfile(command_line.optional_plot_file, plot_file_vars)
+            exec(open(command_line.optional_plot_file).read(), plot_file_vars)
 
         # check and store keep_fraction
         if command_line.keep_fraction<=0 or command_line.keep_fraction>1:
@@ -2133,10 +2197,10 @@ class Information(object):
 
         """
         if hasattr(self, 'redefine'):
-            for key, value in self.redefine.iteritems():
+            for key, value in dictitems(self.redefine):
                 # Check that the key was an original name
                 if key in self.backup_names:
-                    print ' /|\  Transforming', key, 'into', value
+                    print(' /|\  Transforming', key, 'into', value)
                     # We recover the indices of the key
                     index_to_change = self.backup_names.index(key)+2
                     print('/_o_\ The new variable will be called ' +
@@ -2154,6 +2218,61 @@ class Information(object):
                             exec("%s = spam[i][:, %i]" % (name, index))
                         # Assign to the desired index the combination
                         exec("spam[i][:, %i] = %s" % (index_to_change, value))
+        if hasattr(self, 'to_derive'):
+            for key, value in dictitems(self.to_derive):
+                print(' /|\  Creating new parameter', key)
+                print('/_o_\ with formula ' + key + " = "+value)
+                # Recover all indices of all variables present in the
+                # remapping
+                variable_names = [elem for elem in self.backup_names if
+                                  value.find(elem) != -1]
+                indices = [self.backup_names.index(name)+2 for name in
+                           variable_names]
+                # Now loop over all files in spam
+                for i in xrange(len(spam)):
+                    # For each file expand the dimension of spam by one
+                    spam[i] = np.hstack([spam[i],np.empty((len(spam[i]),1))])
+                    # Assign local variables to their values
+                    for index, name in zip(indices, variable_names):
+                        exec("%s = spam[i][:, %i]" % (name, index))
+                    # Assign to to the appended array the combination
+                    exec("spam[i][:,-1] = %s" % (value))
+
+                # If everything was successfull, add the corresponding info
+                self.ref_names.append(key)
+                self.tex_names.append(io_mp.get_tex_name(key,number=1))
+                self.backup_names.append(key)
+                self.boundaries.append([None,None])
+                N = len(self.scales)
+                self.scales = np.vstack([np.hstack([self.scales,np.zeros((N,1))]),np.zeros((N+1,1)).T])
+                self.scales[-1,-1]=1
+                self.rescales = np.vstack([np.hstack([self.rescales,np.zeros((N,1))]),np.zeros((N+1,1)).T])
+                self.rescales[-1,-1]=1
+                self.number_parameters +=1
+                self.plotted_parameters.append(key)
+                self.centers = np.append(self.centers,0)
+        if hasattr(self, 'to_reorder'):
+            if(len(self.to_reorder)>0):
+                indices = [self.backup_names.index(name) for name in self.to_reorder]
+                missing_indices = [x for x in np.arange(len(self.backup_names)) if x not in indices]
+                indices = np.concatenate([indices,missing_indices],dtype=int)
+                self.ref_names = [self.ref_names[i] for i in indices]
+                self.tex_names = [self.tex_names[i] for i in indices]
+                self.backup_names = [self.backup_names[i] for i in indices]
+                self.boundaries = [self.boundaries[i] for i in indices]
+                self.scales = self.scales[indices][:,indices]
+                self.rescales = self.rescales[indices][:,indices]
+                self.centers = self.centers[indices]
+                # Re-sort spam (barely any overhead, due to numpy's internal memory views)
+                for i in xrange(len(spam)):
+                    spam[i][:,2:] = spam[i][:,indices+2]
+                # Play the same game independently for plotted_parameters
+                # since these might be a lot fewer
+                indices = [self.plotted_parameters.index(name) for name in self.to_reorder]
+                if(len(indices)>0):
+                  missing_indices = [x for x in np.arange(len(self.plotted_parameters)) if x not in indices]
+                  indices = np.concatenate([indices,missing_indices])
+                  self.plotted_parameters = [self.plotted_parameters[i] for i in indices]
 
     def define_ticks(self):
         """
@@ -2252,6 +2371,10 @@ class Information(object):
                     self.mean+self.bounds[:, 2, 0])
             write_h(h_info, self.indices, '3-sigma < ', '% .6e',
                     self.mean+self.bounds[:, 2, 1])
+            write_h(h_info, self.indices, '95% > ', '% .6e',
+                    self.mean+self.bounds[:, -1, 0])
+            write_h(h_info, self.indices, '95% < ', '% .6e',
+                    self.mean+self.bounds[:, -1, 1])
 
     def write_v_info(self):
         """Write vertical info file"""
@@ -2260,7 +2383,7 @@ class Information(object):
             v_info.write(' '.join(['%-11s' % elem for elem in [
                 'Best fit', 'mean', 'sigma', '1-sigma -', '1-sigma +',
                 '2-sigma -', '2-sigma +', '1-sigma >', '1-sigma <',
-                '2-sigma >', '2-sigma <']]))
+                '2-sigma >', '2-sigma <', '95% CL >', '95% CL <']]))
             for index, name in zip(self.indices, self.info_names):
                 v_info.write('\n%-15s\t: % .4e' % (name, self.R[index]))
                 v_info.write(' '.join(['% .4e' % elem for elem in [
@@ -2271,7 +2394,9 @@ class Information(object):
                     self.mean[index]+self.bounds[index, 0, 0],
                     self.mean[index]+self.bounds[index, 0, 1],
                     self.mean[index]+self.bounds[index, 1, 0],
-                    self.mean[index]+self.bounds[index, 1, 1]]]))
+                    self.mean[index]+self.bounds[index, 1, 1],
+                    self.mean[index]+self.bounds[index, -1, 0],
+                    self.mean[index]+self.bounds[index, -1, 1]]]))
 
     def write_tex(self):
         """Write a tex table containing the main results """
@@ -2285,8 +2410,8 @@ class Information(object):
                     self.bestfit[index], self.mean[index],
                     self.bounds[index, 0, 0], self.bounds[index, 0, 1]))
                 tex.write("& $%.4g$ & $%.4g$ \\\\ \n" % (
-                    self.mean[index]+self.bounds[index, 1, 0],
-                    self.mean[index]+self.bounds[index, 1, 1]))
+                    self.mean[index]+self.bounds[index, -1, 0],
+                    self.mean[index]+self.bounds[index, -1, 1]))
 
             tex.write("\\hline \n \\end{tabular} \\\\ \n")
             tex.write("$-\ln{\cal L}_\mathrm{min} =%.6g$, " % (

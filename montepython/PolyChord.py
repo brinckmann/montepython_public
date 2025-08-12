@@ -16,6 +16,7 @@ internally two functions, :func:`prior() <PolyChord.prior>` and
 
 .. moduleauthor:: Will Handley <wh260@cam.ac.uk>
 """
+from __future__ import print_function
 from pypolychord import run_polychord as polychord_run
 from pypolychord.settings import PolyChordSettings as PC_Settings
 import numpy as np
@@ -370,7 +371,7 @@ def run(cosmo, data, command_line):
 
     # Pass over the settings
     settings = PC_Settings(nDims,nDerived)
-    for arg, val in data.PC_arguments.iteritems():
+    for arg, val in data.PC_arguments.items():
         setattr(settings, arg, val)
 
     # Launch PolyChord
