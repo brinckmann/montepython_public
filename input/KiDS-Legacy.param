@@ -1,0 +1,117 @@
+######################################################################################################################
+# Parameter file for the KiDS-Legacy COSEBIs likelihood                                                              #
+#                                                                                                                    #
+# Based on the fiducial KiDS-Legacy cosmic shear analysis pipeline by Wright et al. 2025 (arXiv:2503.19441)          #
+# and earlier KiDS MontePython likelihoods.                                                                         #
+# Written by Benjamin Stoelzner.                                                                                     #
+#                                                                                                                    #
+# This likelihood should reproduce the results from the fiducial CosmoSIS pipeline. It uses COSEBIs as summary       #
+# statistic, the fiducial mass-dependent intrinsic alignment model, and the fiducial scale cuts (2'<theta<300').     #
+#                                                                                                                    #
+# If you are interested in using KiDS-Legacy data products other than COSEBIs:                                       #
+# See the data products on the KiDS-Website: https://kids.strw.leidenuniv.nl/sciencedata.php                         #
+# These includes chains, data files, and CosmoSIS ini files for COSEBIs, band powers, and 2PCFs,                     #
+# including a joint analysis with external probes and featuring a pre-trained cosmopower emulator                    #
+# and the scale-cuts module for selecting a different number of COSEBI modes, band power bins, and 2PCF bins         #
+#                                                                                                                    #
+# To run the full KiDS-Legacy analysis pipeline see: https://github.com/AngusWright/CosmoPipe                        #
+#                                                                                                                    #
+# Please cite the following papers when KiDS-Legacy data:                                                            #
+#   - Wright et al. 2025 (A&A, 686, A170)    [KiDS DR5 data release paper]                                           #
+#   - Wright et al. 2025 (A&A, 703, A158)    [KiDS-Legacy cosmic shear analysis]                                     #
+#   - Stölzner et al. 2025 (A&A, 702, A169)  [KiDS-Legacy consistency and joint constraints with external probes]    #
+#   - Reischke et al. 2025 (A&A, 699, A124)  [KiDS-Legacy covariance]                                                #
+#   - Wright et al. 2025 (A&A, 703, A144)    [KiDS Legacy redshift calibration]                                      #
+# and include the following acknowledgement in your paper:                                                           #
+#   "Based on observations made with ESO Telescopes at the La Silla Paranal Observatory under programme              #
+#    IDs 179.A-2004, 177.A-3016, 177.A-3017, 177.A-3018, 298.A-5015."                                                #
+#                                                                                                                    #
+# See also our follow-up analyses:                                                                                   #
+#   - Reischke et al 2025 (arXiv: 2512.11041) [Constraints on dark energy, neutrino mass, and curvature]             #
+#   - Stölzner et al 2025 (arXiv: 2512.11039) [Constraints on Horndeski gravity]                                     #
+#                                                                                                                    #
+# ATTENTION:                                                                                                         #   
+# This likelihood only produces valid results for \Omega_k = 0,                                                      #
+# i.e. flat cosmologies!                                                                                             #
+######################################################################################################################
+
+#------Experiments to test (separated with commas)-----
+data.experiments=['KiDS_Legacy']
+
+#------ Settings for the over-sampling. The first element will always be set to
+# 1, for it is the sampling of the cosmological parameters. The other numbers
+# describe the over sampling of the nuisance parameter space. This array must
+# have the same dimension as the number of blocks in your run (so, 1 for
+# cosmological parameters, and then 1 for each experiment with varying nuisance
+# parameters).
+#data.over_sampling=[1, 4]
+
+#------ Parameter list -------
+
+# data.parameters[class name] = [mean, min, max, 1-sigma, scale, role]
+# - if min max irrelevant, put to -1
+# - if fixed, put 1-sigma to 0
+# - if scale irrelevant, put to 1, otherwise to the appropriate factor
+# - role is either 'cosmo' or 'nuisance'
+
+# Cosmological parameters list
+# main parameters to extract:
+
+data.parameters['omega_cdm']    = [0.11570,   0.051,  0.255,     0.0027,    1, 'cosmo']
+data.parameters['omega_b']      = [0.02233,   0.019,  0.026,     0.0280,    1, 'cosmo']
+data.parameters['h']            = [0.68980,   0.640,  0.820,     0.0065,    1, 'cosmo']
+data.parameters['n_s']          = [0.96900,   0.840,  1.100,     0.0074,    1, 'cosmo']
+data.parameters['S_8']          = [0.77700,   0.500,  1.000,     0.0029,    1, 'cosmo']
+
+# Nuisance parameters:
+
+# Intrinsic alignment parameters:
+# Massdep model: uncorrelated parameters
+data.parameters['A_IA']           = [19.7707,    14.7707,  24.7707,    1.0,    1, 'nuisance']
+data.parameters['beta']           = [30.7487,    25.7487,  35.7487,    1.0,    1, 'nuisance']
+data.parameters['log10M_mean_1']  = [44.3084,    39.3084,  49.3084,    1.0,    1, 'nuisance']
+data.parameters['log10M_mean_2']  = [-32.06137, -37.0614, -27.0614,    1.0,    1, 'nuisance']
+data.parameters['log10M_mean_3']  = [143.9212,   138.921,  148.921,    1.0,    1, 'nuisance']
+data.parameters['log10M_mean_4']  = [-137.8197, -142.820, -132.820,    1.0,    1, 'nuisance']
+data.parameters['log10M_mean_5']  = [-202.8513, -207.851, -197.851,    1.0,    1, 'nuisance']
+data.parameters['log10M_mean_6']  = [419.8364,   414.836,  424.836,    1.0,    1, 'nuisance']
+# NLA model
+# data.parameters['A_IA']  = [0.0,	   -6.0,    6.0,    1.0,    1, 'nuisance']
+
+# parameters for baryon feedback with hmcode2020:
+data.parameters['log10T_heat_hmcode'] = [8.0,    7.3,     8.3,    1.,     1, 'cosmo']
+
+### Delta-z parameters ###
+data.parameters['D_z1'] = [ 2.5374,	     -2.46260, 7.53740, 0.01, 1, 'nuisance']
+data.parameters['D_z2'] = [ -2.44484,    -7.44484, 2.55516, 0.01, 1, 'nuisance']
+data.parameters['D_z3'] = [ -1.37982,    -6.37982, 3.62018, 0.01, 1, 'nuisance']
+data.parameters['D_z4'] = [ -0.494275,   -5.49428, 4.50572, 0.01, 1, 'nuisance']
+data.parameters['D_z5'] = [ 1.40234,     -3.59766, 6.40234, 0.01, 1, 'nuisance']
+data.parameters['D_z6'] = [ 6.26323,      1.26323, 11.2632, 0.01, 1, 'nuisance']
+
+# Derived parameters:
+data.parameters['Omega_m']      = [1, None, None, 0, 1, 'derived']
+data.parameters['sigma8']       = [1, None, None, 0, 1, 'derived']
+
+# Other cosmo parameters (fixed parameters, precision parameters, etc.)
+
+# fix main cosmology to Planck:
+data.cosmo_arguments['Omega_k'] = 0.
+
+# The base model features two massless
+# and one massive neutrino with m=0.06eV.
+# The settings below ensures that these
+# three species contribute equally
+# to the radiation density at large
+# redshift, with a total of Neff=3.044
+data.cosmo_arguments['N_ur'] = 2.0308
+data.cosmo_arguments['N_ncdm'] = 1
+data.cosmo_arguments['m_ncdm'] = 0.06
+data.cosmo_arguments['T_ncdm'] = 0.71611
+
+# standard BBN prediction of the primordial Helium abundance $Y_p$:
+data.cosmo_arguments['sBBN file'] = data.path['cosmo']+'/bbn/sBBN.dat'
+data.cosmo_arguments['k_pivot'] = 0.05
+
+# only needed for regular MCMC:
+data.write_step = 1
